@@ -3,7 +3,7 @@ import os
 import gymnasium as gym
 from gymnasium.vector import AsyncVectorEnv, SyncVectorEnv
 from gymnasium.spaces import Box, Discrete
-import ale_py
+#import ale_py
 import numpy as np
 #import matplotlib.pyplot as plt
 import random
@@ -16,7 +16,16 @@ from tqdm import tqdm
 from contextlib import contextmanager
 import collections, math
 import imageio
+import os
+import os
+os.environ.setdefault("ALE_PY_ROM_DIR", os.path.expanduser("~/.atari_roms"))  # or your actual ROM dir
 
+import gymnasium as gym
+import ale_py                    # ensure ale backend is importable
+if hasattr(gym, "register_envs"):
+    gym.register_envs(ale_py)   # makes "ALE/..." visible
+
+    
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -135,7 +144,7 @@ def make_env(env_id, seed, idx, capture_video=False, run_name=""):
             env = FireResetEnv(env)
         env = ClipRewardEnv(env)
         env = gym.wrappers.ResizeObservation(env, (64, 64))
-        env = gym.wrappers.GrayScaleObservation(env)
+        env = gym.wrappers.GrayscaleObservation(env)
 
 
         env.action_space.seed(seed)
@@ -701,7 +710,8 @@ def gather_experience(env, model, agent, rb, args, steps=1000):
 args = tyro.cli(Args)
 device = torch.device("cuda" if torch.cuda.is_available() and args.cuda else "cpu")
 args.device = device
-PATH = "C:\\Users\\Simo\\Documents\\Python Scripts\\SLAC\\runs\\ALE\\Pong-v5__SLAC_PONG_deterministic__1__1757940659\\SLAC_PONG_deterministic.pt"
+#PATH = "C:\\Users\\Simo\\Documents\\Python Scripts\\SLAC\\runs\\ALE\\Pong-v5__SLAC_PONG_deterministic__1__1757940659\\SLAC_PONG_deterministic.pt"
+PATH = "/Users/thomas/Desktop/SLAC_POMDP/Discrete-SLAC/runs/ALE/Pong-v5__SLAC_PONG_deterministic__1__1761852244/SLAC_PONG_deterministic.pt"
 ACTION_MAPPING = {0: 0, 1: 2, 2: 3}
 n_actions = len(ACTION_MAPPING.keys())
 action_space = Discrete(n_actions)
@@ -765,7 +775,7 @@ if __name__ == "__main__":
         print_debug=True
     )"""
     envs.close()
-    gather_experience(envs, Model, agent, rb, args, steps=1000)
+    gather_experience(envs, Model, agent, rb, args, steps=10000)
     print(f"Replay buffer size after gathering experience: {rb.ptr}")
 
     data = rb.sample(args.batch_size)
