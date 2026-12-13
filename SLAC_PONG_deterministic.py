@@ -61,10 +61,13 @@ class Args:
     cuda: bool = True
     """if toggled, cuda will be enabled by default"""
     track: bool = True
+    #track: bool = False
     """if toggled, this experiment will be tracked with Weights and Biases"""
     save_model: bool = True
     """if toggled, the trained model will be saved to disk"""
-    from_scratch: bool = False
+    #from_scratch: bool = False
+    from_scratch: bool = True
+
     """if toggled, the model will be trained from scratch"""
     ckpt_path = "checkpoints//ALE//Pong-v5__SLAC_PONG_deterministic__1__941_full_pretrain_checkpoint//model_pretrained_kl_teacher.pth"
     """If not from scratch, path to the pretrained model"""
@@ -80,7 +83,11 @@ class Args:
     """the id of the environment"""
     num_envs: int = 1
     """the number of parallel game environments"""
-    total_timesteps: int = 10_000_000
+    #total_timesteps: int = 10_000_000
+    #total_timesteps: int = 100000
+    total_timesteps: int = 15000
+
+
     """total timesteps of the experiments"""
     q_learning_rate: float = 3e-4
     """the learning rate of the q_network optimizer"""
@@ -97,16 +104,20 @@ class Args:
     gamma: float = 0.99
     """the discount factor"""
     learning_starts: int = 10000
+    #learning_starts: int = 100
     """timestep to start learning"""
     train_frequency: int = 4
     """the frequency of training"""
     target_network_frequency: int = 10000
+    #target_network_frequency: int = 100
+
     """the frequency of target network update"""
     tau: float = 0.005
     """the polyak averaging factor for target network update"""
     sequence_len : int = 8
     """the length of the sequence for training"""
-    buffer_size: int = 100_000
+    #buffer_size: int = 100_000
+    buffer_size: int = 500_00
     """the replay memory buffer size"""
     kl_analytic: bool = True
     """if toggled, the KL divergence will be computed analytically"""
@@ -139,7 +150,7 @@ def make_env(env_id, seed, idx, capture_video=False, run_name=""):
             env = FireResetEnv(env)
         env = ClipRewardEnv(env)
         env = gym.wrappers.ResizeObservation(env, (64, 64))
-        env = gym.wrappers.GrayScaleObservation(env)
+        env = gym.wrappers.GrayscaleObservation(env)
 
 
         env.action_space.seed(seed)
@@ -815,7 +826,8 @@ if __name__ == '__main__':
             
         # 1. model-only optimisation loop -----------------------------------------
         print("Pretraining the model...")
-        for pretrain_step in tqdm(range(100_000)):
+        #for pretrain_step in tqdm(range(100_000)):
+        for pretrain_step in tqdm(range(1000)):
             batch = rb.sample(args.batch_size)
             images  = (batch["obs"].float() / 255.)
                 #print(images.dtype, images.min().item(), images.max().item())
@@ -831,7 +843,9 @@ if __name__ == '__main__':
             Model.optimizer.step()
 
             if args.track:
-                if (pretrain_step) % 10_000 == 0:
+                #if (pretrain_step) % 10_000 == 0:
+                if (pretrain_step) % 100 == 0:
+
                     sequence = rb.sample(1)
                     #image = sequence["obs"][0][0].unsqueeze(0)  # Get the first image in the sequence
                     #rollout_images = Model.model_rollout(image, H=args.sequence_len-1)  # Generate a sequence of images
@@ -896,7 +910,7 @@ if __name__ == '__main__':
 
 
 
-    for global_step in range(args.total_timesteps):
+    for global_step in tqdm(range(args.total_timesteps)):
         agent.epsilon = agent.linear_schedule(args.start_e, args.end_e, int(args.exploration_fraction * args.total_timesteps), global_step)
 
      # -------- Bayes filter: PREDICT (use PRIORS) --------
@@ -1087,8 +1101,12 @@ if __name__ == '__main__':
                 log_rollout_grid(preds_imgs.squeeze(0).detach().cpu(), step=0, caption="Predicted Images")
 
             
-            if global_step % 1_000_000 == 0 and global_step > 0:
+            if global_step % 100 == 0 and global_step > 0:
+                print("GLOBAL STEP!!!!!", global_step)
+            #if global_step % 1_000_000 == 0 and global_step > 0:
+
                 if args.save_model:
+                    print("SAVE MODEL!!!!!!!!!!")
                     save_dir   = f"runs/{run_name}"
                     os.makedirs(save_dir, exist_ok=True)
                     model_path = f"{save_dir}/{args.exp_name}.pt"
@@ -1118,10 +1136,14 @@ if __name__ == '__main__':
 
                     # Upload the model to wandb
                     if args.track:
-                        artifact = wandb.Artifact(f"model-{int(global_step/1_000_000)}M", type="model")
+                        #artifact = wandb.Artifact(f"model-{int(global_step/1_000_000)}M", type="model")
+                        artifact = wandb.Artifact(f"model-{int(global_step/100)}M", type="model")
+
                         artifact.add_file(model_path)
                         run.log_artifact(artifact)
-                        print(f"Model uploaded to wandb as artifact: model-{int(global_step/1_000_000)}M")
+                        #print(f"Model uploaded to wandb as artifact: model-{int(global_step/1_000_000)}M")
+                        print(f"Model uploaded to wandb as artifact: model-{int(global_step/100)}M")
+
     
     envs.close()
     writer.close()

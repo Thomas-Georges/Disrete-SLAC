@@ -1,6 +1,17 @@
 import numpy as np
 import torch
 
+def _select_device_and_pin(device_arg):
+    if device_arg not in ("cpu", "cuda", "mps", None):
+        return torch.device(device_arg), False
+    if torch.cuda.is_available():
+        return torch.device("cuda"), True
+    if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        return torch.device("mps"), False  # no CUDA pinning on MPS
+    return torch.device("cpu"), False
+
+
+
 class SequenceReplayBuffer:
     """Ring buffer that stores individual time-steps
        and can return contiguous windows of fixed length L."""
@@ -10,7 +21,9 @@ class SequenceReplayBuffer:
         
         self.capacity = capacity          # max timesteps, not sequences
         self.seq_len  = seq_len
-        self.device   = device
+        #self.device   = device
+        self.device, pin = _select_device_and_pin(device)
+
         
         self.ptr   = 0        # write index
         self.full  = False    # becomes True once we wrapped around
@@ -23,15 +36,15 @@ class SequenceReplayBuffer:
         self.step_type = np.zeros((capacity,), dtype=np.int64)  # 0: FIRST, 1: MID, 2: LAST"""
 
         self.obs = torch.empty((capacity, *obs_shape), dtype=torch.uint8,
-                               device="cpu", pin_memory=(self.device.type == "cpu"))
+                               device="cpu", pin_memory=pin)
         self.action    = torch.empty((capacity, *act_shape), dtype=torch.int64 ,
-                             device="cpu", pin_memory=(self.device.type == "cpu"))
+                             device="cpu", pin_memory=pin)
         self.reward    = torch.empty((capacity,),        dtype=torch.float32,
-                             device="cpu", pin_memory=(self.device.type == "cpu"))
+                             device="cpu", pin_memory=pin)
         self.done      = torch.empty((capacity,),        dtype=torch.bool   ,
-                             device="cpu", pin_memory=(self.device.type == "cpu"))
+                             device="cpu", pin_memory=pin)
         self.step_type = torch.empty((capacity,),        dtype=torch.int64 ,
-                             device="cpu", pin_memory=(self.device.type == "cpu"))
+                             device="cpu", pin_memory=pin)
         self.valid = torch.zeros(capacity, dtype=torch.bool)  # start flags
         self.full  = False
 
@@ -121,12 +134,14 @@ class SequenceReplayBuffer:
                  seq_len=8, device="cuda"):
         self.capacity = capacity          # max *time-steps*
         self.seq_len  = seq_len           # L
-        self.device   = torch.device(device)
+        #self.device   = torch.device(device)
+        self.device, pin = _select_device_and_pin(device)
+
 
         # ------------------------------------------------------------------ #
         #  storage – **CPU**, pinned so GPU transfer is DMA & non-blocking   #
         # ------------------------------------------------------------------ #
-        pin = True                        # always pin; harmless on CPU
+        #pin = True                        # always pin; harmless on CPU
         self.obs       = torch.empty((capacity, *obs_shape),  dtype=torch.uint8 , pin_memory=pin)
         self.action    = torch.empty((capacity, *act_shape),  dtype=torch.int64 , pin_memory=pin)
         self.reward    = torch.empty((capacity,),             dtype=torch.float32, pin_memory=pin)
